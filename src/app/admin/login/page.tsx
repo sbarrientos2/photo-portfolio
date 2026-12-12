@@ -3,67 +3,59 @@
 import { useState } from 'react';
 import { signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
+import { site } from '@/config/site';
 
 export default function LoginPage() {
-    const [password, setPassword] = useState('');
-    const [error, setError] = useState('');
-    const [loading, setLoading] = useState(false);
-    const router = useRouter();
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const router = useRouter();
 
-    async function handleSubmit(e: React.FormEvent) {
-        e.preventDefault();
-        setError('');
-        setLoading(true);
-
-        const result = await signIn('credentials', {
-            password,
-            redirect: false,
-        });
-
-        setLoading(false);
-
-        if (result?.error) {
-            setError('Invalid password');
-        } else {
-            router.push('/admin');
-            router.refresh();
-        }
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    const result = await signIn('credentials', { password, redirect: false });
+    setLoading(false);
+    if (result?.error) {
+      setError('That password didn’t work.');
+    } else {
+      router.push('/admin');
+      router.refresh();
     }
+  }
 
-    return (
-        <div className="min-h-screen flex items-center justify-center bg-gray-100">
-            <div className="bg-white p-8 rounded-lg shadow-md w-full max-w-md">
-                <h1 className="text-2xl font-bold mb-6 text-center">Admin Login</h1>
-
-                <form onSubmit={handleSubmit} className="space-y-4">
-                    <div>
-                        <label htmlFor="password" className="block text-sm font-medium mb-1">
-                            Password
-                        </label>
-                        <input
-                            type="password"
-                            id="password"
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            className="w-full p-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-black"
-                            placeholder="Enter admin password"
-                            required
-                        />
-                    </div>
-
-                    {error && (
-                        <p className="text-red-500 text-sm">{error}</p>
-                    )}
-
-                    <button
-                        type="submit"
-                        disabled={loading}
-                        className="w-full bg-black text-white py-3 rounded-lg hover:bg-gray-800 disabled:opacity-50"
-                    >
-                        {loading ? 'Logging in...' : 'Login'}
-                    </button>
-                </form>
-            </div>
-        </div>
-    );
+  return (
+    <main className="flex min-h-screen items-center justify-center px-6">
+      <form onSubmit={handleSubmit} className="w-full max-w-sm">
+        <p className="eyebrow text-ink-3">Studio</p>
+        <h1 className="display mt-3 text-5xl">{site.name}</h1>
+        <label htmlFor="password" className="mt-12 block text-sm text-ink-2">
+          Password
+        </label>
+        <input
+          id="password"
+          type="password"
+          autoFocus
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          className="mt-2 w-full border-b border-ink/40 bg-transparent py-2 text-lg outline-none focus:border-ink"
+          required
+        />
+        {error && (
+          <p role="alert" className="mt-3 text-sm text-accent-deep">
+            {error}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={loading}
+          className="eyebrow mt-10 w-full bg-ink py-4 text-paper transition-opacity hover:opacity-90 disabled:opacity-50"
+        >
+          {loading ? 'Signing in…' : 'Sign in'}
+        </button>
+      </form>
+    </main>
+  );
 }

@@ -1,192 +1,250 @@
+import { cache } from 'react';
 import { sql, initDb } from './db';
+import type { Destination, Photo, Site, Story, StoryBlock } from './types';
 
-export interface Photo {
-  id: string;
-  src: string;
-  caption?: string;
-  description?: string;
-}
+type Row = Record<string, unknown>;
 
-export interface Category {
-  id: string;
-  title: string;
-  coverImage?: string;
-  photos: Photo[];
-}
-
-export interface Data {
-  categories: Category[];
-}
-
-export async function getData(): Promise<Data> {
-  try {
-    // Ensure tables exist
-    await initDb();
-
-    const categoriesResult = await sql`
-      SELECT
-        c.id,
-        c.title,
-        c.cover_image as "coverImage",
-        COALESCE(
-          (
-            SELECT json_agg(p.* ORDER BY p.sort_order ASC, p.id ASC)
-            FROM photos p
-            WHERE p.category_id = c.id
-          ),
-          '[]'::json
-        ) as photos
-      FROM categories c
-      ORDER BY c.sort_order ASC, c.id ASC
-    `;
-
-    const categories = categoriesResult.map((cat) => ({
-      ...cat,
-      photos: (cat.photos as Photo[]) || [],
-    })) as Category[];
-
-    return { categories };
-  } catch (error) {
-    console.error('Database error:', error);
-    return { categories: [] };
-  }
-}
-
-export async function getCategory(id: string): Promise<Category | undefined> {
-  try {
-    await initDb();
-    const result = await sql`
-      SELECT
-        c.id,
-        c.title,
-        c.cover_image as "coverImage",
-        COALESCE(
-          (
-            SELECT json_agg(p.* ORDER BY p.sort_order ASC, p.id ASC)
-            FROM photos p
-            WHERE p.category_id = c.id
-          ),
-          '[]'::json
-        ) as photos
-      FROM categories c
-      WHERE c.id = ${id}
-    `;
-
-    if (result.length === 0) {
-      return undefined;
-    }
-
-    const cat = result[0];
-    return {
-      ...cat,
-      photos: (cat.photos as Photo[]) || [],
-    } as Category;
-  } catch (error) {
-    console.error('Database error:', error);
-    return undefined;
-  }
-}
-
-export async function addCategory(id: string, title: string): Promise<Category> {
-  await initDb();
-  const maxOrder = await sql`SELECT COALESCE(MAX(sort_order), 0) as max FROM categories`;
-  await sql`
-    INSERT INTO categories (id, title, sort_order)
-    VALUES (${id}, ${title}, ${(maxOrder[0].max as number) + 1})
-  `;
+function toPhoto(r: Row): Photo {
   return {
-    id,
-    title,
-    photos: [],
-  }
+    id: r.id as string,
+    categoryId: r.category_id as string,
+    src: r.src as string,
+    caption: (r.caption as string) || null,
+    description: (r.description as string) || null,
+    width: (r.width as number) ?? null,
+    height: (r.height as number) ?? null,
+    themes: (r.themes as string[]) ?? [],
+    featured: Boolean(r.featured),
+    sortOrder: (r.sort_order as number) ?? 0,
+  };
 }
 
-export async function deleteCategory(id: string): Promise<void> {
+function toStory(r: Row): Story {
+  return {
+    id: r.id as string,
+    title: r.title as string,
+    dek: (r.dek as string) || null,
+    destinationId: (r.destination_id as string) || null,
+    coverImage: (r.cover_image as string) || null,
+    coverWidth: (r.cover_width as number) ?? null,
+    coverHeight: (r.cover_height as number) ?? null,
+    blocks: (r.blocks as StoryBlock[]) ?? [],
+    published: Boolean(r.published),
+    publishedAt: (r.published_at as string) || null,
+    sortOrder: (r.sort_order as number) ?? 0,
+  };
+}
+
+async function loadSite(): Promise<Site> {
+  await initDb();
+  const [cats, photos, stories] = await Promise.all([
+    sql`SELECT id, title, subtitle, description, cover_image, parent_id, sort_order
+        FROM categories ORDER BY sort_order ASC, id ASC`,
+    sql`SELECT id, category_id, src, caption, description, width, height, themes, featured, sort_order
+        FROM photos ORDER BY sort_order ASC, id ASC`,
+    sql`SELECT id, title, dek, destination_id, cover_image, cover_width, cover_height, blocks,
+               published, published_at::text AS published_at, sort_order
+        FROM stories ORDER BY published_at DESC NULLS LAST, sort_order ASC, created_at DESC`,
+  ]);
+
+  const byCategory = new Map<string, Photo[]>();
+  for (const r of photos) {
+    const p = toPhoto(r);
+    const list = byCategory.get(p.categoryId) ?? [];
+    list.push(p);
+    byCategory.set(p.categoryId, list);
+  }
+
+  const destinations: Destination[] = cats.map((r) => ({
+    id: r.id as string,
+    title: r.title as string,
+    subtitle: (r.subtitle as string) || null,
+    description: (r.description as string) || null,
+    coverImage: (r.cover_image as string) || null,
+    parentId: (r.parent_id as string) || null,
+    sortOrder: (r.sort_order as number) ?? 0,
+    photos: byCategory.get(r.id as string) ?? [],
+  }));
+
+  return { destinations, stories: stories.map(toStory) };
+}
+
+/**
+ * Everything the site needs, deduplicated per request. Deliberately throws on
+ * a database error: a failed build keeps the previous deployment live and a
+ * failed revalidation keeps serving the last good page, whereas swallowing the
+ * error would publish (and cache) an empty site.
+ */
+export const getSite = cache(loadSite);
+export const getSiteStrict = getSite;
+
+// ─── Destinations ────────────────────────────────────────────────────────────
+
+export async function addDestination(id: string, title: string, parentId: string | null) {
+  await initDb();
+  await sql`
+    INSERT INTO categories (id, title, parent_id, sort_order)
+    VALUES (${id}, ${title}, ${parentId},
+            (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM categories))
+  `;
+}
+
+export async function updateDestination(
+  id: string,
+  fields: { title: string; subtitle: string | null; description: string | null; parentId: string | null }
+) {
+  await initDb();
+  await sql`
+    UPDATE categories
+    SET title = ${fields.title}, subtitle = ${fields.subtitle},
+        description = ${fields.description}, parent_id = ${fields.parentId}
+    WHERE id = ${id}
+  `;
+}
+
+export async function deleteDestination(id: string) {
   await initDb();
   await sql`DELETE FROM categories WHERE id = ${id}`;
 }
 
-export async function addPhoto(
-  categoryId: string,
-  photoId: string,
-  src: string,
-  caption: string
-): Promise<Photo> {
+export async function setDestinationCover(id: string, src: string) {
   await initDb();
-  const maxOrder = await sql`SELECT COALESCE(MAX(sort_order), 0) as max FROM photos WHERE category_id = ${categoryId}`;
-  await sql`
-    INSERT INTO photos (id, category_id, src, caption, sort_order)
-    VALUES (${photoId}, ${categoryId}, ${src}, ${caption}, ${(maxOrder[0].max as number) + 1})
-  `;
-
-  // Set as cover if first photo
-  const photoCount = await sql`SELECT COUNT(*) as count FROM photos WHERE category_id = ${categoryId}`;
-  if (photoCount[0].count === 1) {
-    await sql`UPDATE categories SET cover_image = ${src} WHERE id = ${categoryId}`;
-  }
-
-  return { id: photoId, src, caption };
+  await sql`UPDATE categories SET cover_image = ${src} WHERE id = ${id}`;
 }
 
-export async function deletePhoto(categoryId: string, photoId: string): Promise<void> {
+export async function reorderDestinations(ids: string[]) {
   await initDb();
-  await sql`DELETE FROM photos WHERE id = ${photoId} AND category_id = ${categoryId}`;
+  await sql.transaction(ids.map((id, i) => sql`UPDATE categories SET sort_order = ${i} WHERE id = ${id}`));
 }
 
-export async function updateCategoryCover(categoryId: string, src: string): Promise<void> {
+// ─── Photos ──────────────────────────────────────────────────────────────────
+
+export interface NewPhoto {
+  id: string;
+  src: string;
+  caption: string;
+  width: number | null;
+  height: number | null;
+}
+
+export async function addPhotos(categoryId: string, photos: NewPhoto[]) {
+  if (photos.length === 0) return;
   await initDb();
-  await sql`UPDATE categories SET cover_image = ${src} WHERE id = ${categoryId}`;
+  const max = await sql`SELECT COALESCE(MAX(sort_order), -1) AS max FROM photos WHERE category_id = ${categoryId}`;
+  let order = max[0].max as number;
+  await sql.transaction([
+    ...photos.map(
+      (p) => sql`
+        INSERT INTO photos (id, category_id, src, caption, width, height, sort_order)
+        VALUES (${p.id}, ${categoryId}, ${p.src}, ${p.caption}, ${p.width}, ${p.height}, ${++order})
+      `
+    ),
+    sql`UPDATE categories SET cover_image = ${photos[0].src} WHERE id = ${categoryId} AND cover_image IS NULL`,
+  ]);
 }
 
 export async function updatePhoto(
-  categoryId: string,
-  photoId: string,
-  updates: { caption?: string; description?: string }
-): Promise<void> {
+  id: string,
+  fields: { caption: string | null; description: string | null; themes: string[]; featured: boolean }
+) {
   await initDb();
-  if (updates.caption !== undefined) {
-    await sql`UPDATE photos SET caption = ${updates.caption} WHERE id = ${photoId} AND category_id = ${categoryId}`;
-  }
-  if (updates.description !== undefined) {
-    await sql`UPDATE photos SET description = ${updates.description} WHERE id = ${photoId} AND category_id = ${categoryId}`;
-  }
+  await sql`
+    UPDATE photos
+    SET caption = ${fields.caption}, description = ${fields.description},
+        themes = ${fields.themes}, featured = ${fields.featured}
+    WHERE id = ${id}
+  `;
 }
 
-export async function reorderCategories(categoryIds: string[]): Promise<void> {
+export async function movePhotos(ids: string[], categoryId: string) {
+  if (ids.length === 0) return;
   await initDb();
-  for (let i = 0; i < categoryIds.length; i++) {
-    await sql`UPDATE categories SET sort_order = ${i} WHERE id = ${categoryIds[i]}`;
-  }
+  await sql`UPDATE photos SET category_id = ${categoryId} WHERE id = ANY(${ids})`;
 }
 
-export async function reorderPhotos(categoryId: string, photoIds: string[]): Promise<void> {
+export async function deletePhotos(ids: string[]) {
+  if (ids.length === 0) return;
   await initDb();
-  for (let i = 0; i < photoIds.length; i++) {
-    await sql`UPDATE photos SET sort_order = ${i} WHERE id = ${photoIds[i]} AND category_id = ${categoryId}`;
+  await sql`DELETE FROM photos WHERE id = ANY(${ids})`;
+}
+
+export async function reorderPhotos(categoryId: string, ids: string[]) {
+  await initDb();
+  await sql.transaction(
+    ids.map((id, i) => sql`UPDATE photos SET sort_order = ${i} WHERE id = ${id} AND category_id = ${categoryId}`)
+  );
+}
+
+export async function bulkUpdatePhotos(
+  ids: string[],
+  op: { featured?: boolean; addTheme?: string; removeTheme?: string }
+) {
+  if (ids.length === 0) return;
+  await initDb();
+  if (op.featured !== undefined) {
+    await sql`UPDATE photos SET featured = ${op.featured} WHERE id = ANY(${ids})`;
+  }
+  if (op.addTheme) {
+    await sql`UPDATE photos SET themes = array_append(themes, ${op.addTheme})
+              WHERE id = ANY(${ids}) AND NOT (${op.addTheme} = ANY(themes))`;
+  }
+  if (op.removeTheme) {
+    await sql`UPDATE photos SET themes = array_remove(themes, ${op.removeTheme}) WHERE id = ANY(${ids})`;
   }
 }
 
-export async function addMultiplePhotos(categoryId: string, photos: {id: string, src: string, caption: string}[]) {
-    if (photos.length === 0) return;
-    await initDb();
-    const maxOrderResult = await sql`SELECT COALESCE(MAX(sort_order), -1) as max FROM photos WHERE category_id = ${categoryId}`;
-    let currentMaxOrder = maxOrderResult[0].max as number;
-
-    for (const photo of photos) {
-        currentMaxOrder++;
-        await sql`INSERT INTO photos (id, category_id, src, caption, sort_order) VALUES (${photo.id}, ${categoryId}, ${photo.src}, ${photo.caption}, ${currentMaxOrder})`;
-    }
+export async function photosMissingDimensions(): Promise<{ id: string; src: string }[]> {
+  await initDb();
+  const rows = await sql`SELECT id, src FROM photos WHERE width IS NULL OR height IS NULL`;
+  return rows as { id: string; src: string }[];
 }
 
-export async function renameCategory(id: string, newTitle: string): Promise<void> {
-    await initDb();
-    await sql`UPDATE categories SET title = ${newTitle} WHERE id = ${id}`;
+export async function setPhotoDimensions(id: string, width: number, height: number) {
+  await initDb();
+  await sql`UPDATE photos SET width = ${width}, height = ${height} WHERE id = ${id}`;
 }
 
-export async function deleteMultiplePhotos(categoryId: string, photoIds: string[]): Promise<void> {
-    if (photoIds.length === 0) return;
-    await initDb();
-    for (const photoId of photoIds) {
-        await sql`DELETE FROM photos WHERE id = ${photoId} AND category_id = ${categoryId}`;
-    }
+// ─── Stories ─────────────────────────────────────────────────────────────────
+
+export async function addStory(id: string, title: string) {
+  await initDb();
+  await sql`INSERT INTO stories (id, title) VALUES (${id}, ${title})`;
+}
+
+export async function updateStory(
+  id: string,
+  fields: Omit<Story, 'id' | 'sortOrder'>
+) {
+  await initDb();
+  await sql`
+    UPDATE stories SET
+      title = ${fields.title},
+      dek = ${fields.dek},
+      destination_id = ${fields.destinationId},
+      cover_image = ${fields.coverImage},
+      cover_width = ${fields.coverWidth},
+      cover_height = ${fields.coverHeight},
+      blocks = ${JSON.stringify(fields.blocks)}::jsonb,
+      published = ${fields.published},
+      published_at = ${fields.publishedAt},
+      updated_at = now()
+    WHERE id = ${id}
+  `;
+}
+
+export async function deleteStory(id: string) {
+  await initDb();
+  await sql`DELETE FROM stories WHERE id = ${id}`;
+}
+
+export async function storyExists(id: string) {
+  await initDb();
+  const rows = await sql`SELECT 1 FROM stories WHERE id = ${id}`;
+  return rows.length > 0;
+}
+
+export async function destinationExists(id: string) {
+  await initDb();
+  const rows = await sql`SELECT 1 FROM categories WHERE id = ${id}`;
+  return rows.length > 0;
 }

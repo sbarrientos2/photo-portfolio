@@ -1,17 +1,15 @@
-import type { NextConfig } from "next";
+import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'images.unsplash.com',
-      },
-      {
-        protocol: 'https',
-        hostname: 'res.cloudinary.com',
-      },
-    ],
+    loader: 'custom',
+    loaderFile: './src/lib/image-loader.ts',
+  },
+  async redirects() {
+    return [
+      // Old URLs from the first version of the site
+      { source: '/portfolio/:id', destination: '/destinations/:id', permanent: true },
+    ];
   },
 };
 

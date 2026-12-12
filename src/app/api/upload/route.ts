@@ -1,28 +1,33 @@
 import { NextResponse } from 'next/server';
 import { v2 as cloudinary } from 'cloudinary';
+import { auth } from '@/lib/auth';
 
-cloudinary.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-    api_key: process.env.CLOUDINARY_API_KEY,
-    api_secret: process.env.CLOUDINARY_API_SECRET,
-});
+export const dynamic = 'force-dynamic';
 
-// Generate a signature for client-side uploads
+const FOLDER = 'portfolio';
+
+/** Signs a client-side upload to Cloudinary. Admin only. */
 export async function GET() {
-    const timestamp = Math.round(new Date().getTime() / 1000);
+  const session = await auth();
+  if (!session?.user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
 
-    const signature = cloudinary.utils.api_sign_request(
-        {
-            timestamp,
-            folder: 'portfolio',
-        },
-        process.env.CLOUDINARY_API_SECRET!
-    );
+  const { CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET } = process.env;
+  if (!CLOUDINARY_CLOUD_NAME || !CLOUDINARY_API_KEY || !CLOUDINARY_API_SECRET) {
+    // Lets the client fall back to the unsigned upload preset.
+    return NextResponse.json({ signed: false });
+  }
 
-    return NextResponse.json({
-        signature,
-        timestamp,
-        cloudName: process.env.CLOUDINARY_CLOUD_NAME,
-        apiKey: process.env.CLOUDINARY_API_KEY,
-    });
+  const timestamp = Math.round(Date.now() / 1000);
+  const signature = cloudinary.utils.api_sign_request({ timestamp, folder: FOLDER }, CLOUDINARY_API_SECRET);
+
+  return NextResponse.json({
+    signed: true,
+    signature,
+    timestamp,
+    folder: FOLDER,
+    cloudName: CLOUDINARY_CLOUD_NAME,
+    apiKey: CLOUDINARY_API_KEY,
+  });
 }

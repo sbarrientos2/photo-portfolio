@@ -4,56 +4,83 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Photo portfolio web application built with Next.js 16 and React 19. Features an admin dashboard for managing categories and photos, with Cloudinary for image storage and Neon PostgreSQL for the database.
+Editorial travel-photography portfolio (Next.js 16, React 19, Tailwind 4). Public site is organised by
+destinations (countries with optional regions), long-form stories, and themed galleries. A password-protected
+"Studio" at `/admin` manages everything. Images live on Cloudinary, data in Neon Postgres. Deployed on Vercel:
+every push to `master` goes live. The previous dark/gold design is preserved on the `v1-dark-gold` branch.
 
-## Development Commands
+## Commands
 
 ```bash
-npm run dev      # Start development server
-npm run build    # Production build
-npm start        # Start production server
-npm run lint     # Run ESLint
+npm run dev      # dev server
+npm run build    # production build (prerenders public pages, so it needs a database)
+npm run lint
+npx tsc --noEmit
 ```
 
 ## Architecture
 
-### App Router Structure (src/app/)
+- `src/app/(site)/` public pages, sharing header/footer via `(site)/layout.tsx`:
+  `/`, `/destinations`, `/destinations/[slug]`, `/stories`, `/stories/[slug]`, `/galleries`, `/galleries/[theme]`, `/about`.
+  Old `/portfolio/:id` URLs redirect to `/destinations/:id` (next.config.ts).
+- `src/app/admin/` Studio. `login/` is public; everything in `(studio)/` is protected by `src/proxy.ts`.
+- `src/app/actions.ts` all mutations. **Every action must call `requireAdmin()` first**, then `refresh()`
+  (revalidates the whole site, since public pages are static).
+- `src/lib/data.ts` queries. `getSite()` loads everything in one go (small dataset) and intentionally throws on
+  DB errors so a failed build or revalidation never publishes an empty site.
+- `src/lib/db.ts` connection + append-only migrations (tracked in `schema_version`, serialized with an advisory
+  lock). Migrations must stay additive and idempotent.
+- `src/lib/site-helpers.ts` pure helpers (tree of destinations, covers, captions, themes).
+- `src/lib/image-loader.ts` next/image loader that resizes via Cloudinary URL transforms (`f_auto,q_auto,w_…`).
+- `src/config/site.ts` site copy (intro, about text, contact links) and the list of gallery themes.
 
-- **Page Routes**: Home (`/`), About (`/about`), Portfolio detail (`/portfolio/[id]`)
-- **Admin Routes**: Dashboard (`/admin`), Login (`/admin/login`) - protected by NextAuth
-- **API Routes**: `api/auth/[...nextauth]` (auth), `api/upload` (Cloudinary signatures)
-- **Server Actions**: `actions.ts` contains all data mutation functions
+### Data model
 
-### Key Components (src/components/)
+- `categories` = destinations. `parent_id` makes a destination a region of another. Also `subtitle`, `description`, `cover_image`.
+- `photos` with `width`/`height` (needed for justified galleries; backfilled from Cloudinary via the Studio),
+  `themes TEXT[]` (ids from `site.themes`), `featured` (home hero), `caption`, `description` (private notes).
+- `stories`: `blocks JSONB` of `text | photo | row`; images are copied into the block (src + dimensions + caption).
+  Text blocks are plain text (blank line = paragraph, `## ` heading, `> ` pull quote), rendered without HTML.
 
-- `AdminDashboard.tsx` - Main admin interface with drag-drop reordering (@dnd-kit)
-- `ThemeProvider.tsx` / `ThemeToggle.tsx` - Dark/light theme system using CSS variables
-- `Lightbox.tsx` / `PhotoGrid.tsx` - Photo display components
+Captions that look like camera filenames (`DSC03225`, `1000083565`) are hidden on the public site (`displayCaption`).
 
-### Data Layer (src/lib/)
+## Design system
 
-- `db.ts` - Neon PostgreSQL connection setup
-- `data.ts` - CRUD operations for categories and photos (direct SQL queries)
-- `auth.ts` - NextAuth v5 configuration (credential-based, password-only)
-
-### Database Schema
-
-Two tables: `categories` (id, title, cover_image, sort_order) and `photos` (id, category_id, src, caption, description, sort_order)
+Tokens in `globals.css` (`@theme`): warm paper (`paper`, `paper-2/3`), ink (`ink`, `ink-2/3`), `night` for dark
+bands, one terracotta `accent`. Fonts: Newsreader (serif display + story text, `.display`) and Hanken Grotesk
+(UI, `.eyebrow` labels). Galleries use a CSS-only justified layout (`.justified`, items get `--ar`). Scroll reveals
+via `data-reveal` + `RevealObserver` (hidden only when JS runs).
 
 ## Environment Variables
 
 ```
-POSTGRES_URL or DATABASE_URL    # Neon PostgreSQL connection
-ADMIN_PASSWORD                  # Admin login password
-CLOUDINARY_CLOUD_NAME           # Cloudinary cloud name
-CLOUDINARY_API_KEY              # Cloudinary API key
-CLOUDINARY_API_SECRET           # Cloudinary API secret
+POSTGRES_URL or DATABASE_URL   Neon connection
+AUTH_SECRET                    NextAuth secret
+ADMIN_PASSWORD                 Studio password
+CLOUDINARY_CLOUD_NAME / CLOUDINARY_API_KEY / CLOUDINARY_API_SECRET   signed uploads
+NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME   fallback for unsigned "portfolio_upload" preset
+NEXT_PUBLIC_SITE_URL           optional, canonical URL for sitemap/OG (defaults to the vercel.app URL)
 ```
 
-## Styling
+## Local development without touching production
 
-Tailwind CSS v4 with CSS custom properties. Theme colors defined in `globals.css`:
-- Dark theme (default): charcoal (#1a1a1a), cream (#f5f1e8), gold (#d4af37)
-- Light theme: activated via `data-theme="light"` on document element
+Run Postgres plus the Neon HTTP proxy in Docker, and point the app at it:
 
-Path alias: `@/*` maps to `./src/*`
+```bash
+docker network create pp-dev
+docker run -d --name pp-pg --network pp-dev -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=main -p 5433:5432 postgres:17-alpine
+docker run -d --name pp-neon --network pp-dev -e PG_CONNECTION_STRING=postgres://postgres:postgres@pp-pg:5432/main \
+  -p 4444:4444 ghcr.io/timowilhelm/local-neon-http-proxy:main
+```
+
+`.env.local`:
+
+```
+NEON_LOCAL_PROXY=1
+DATABASE_URL=postgres://postgres:postgres@db.localtest.me:5432/main
+AUTH_SECRET=<any random string>
+AUTH_TRUST_HOST=true
+ADMIN_PASSWORD=<anything>
+```
+
+Path alias: `@/*` → `./src/*`.
