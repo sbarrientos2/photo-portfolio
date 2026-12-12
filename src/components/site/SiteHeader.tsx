@@ -16,19 +16,12 @@ export default function SiteHeader({ nav }: { nav: NavItem[] }) {
   const pathname = usePathname();
   const overlay = hasHero(pathname);
   const [scrolled, setScrolled] = useState(false);
-  const [hidden, setHidden] = useState(false);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    let last = window.scrollY;
-    const onScroll = () => {
-      const y = window.scrollY;
-      setScrolled(y > 24);
-      // Tuck the header away while reading down; bring it back on any upward scroll.
-      setHidden(y > 320 && y > last + 4);
-      if (y < last - 4) setHidden(false);
-      last = y;
-    };
+    // The header always stays put; scrolling only switches it from transparent
+    // (over a hero photo) to solid.
+    const onScroll = () => setScrolled(window.scrollY > 24);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -58,8 +51,7 @@ export default function SiteHeader({ nav }: { nav: NavItem[] }) {
     <>
       <header
         className={[
-          'fixed inset-x-0 top-0 z-50 transition-[transform,background-color,color,border-color] duration-500 ease-[var(--ease-out-quart)]',
-          hidden && !open ? '-translate-y-full' : 'translate-y-0',
+          'fixed inset-x-0 top-0 z-50 transition-[background-color,color,border-color] duration-500 ease-[var(--ease-out-quart)]',
           light
             ? 'border-b border-transparent bg-transparent text-paper'
             : 'border-b border-rule/70 bg-paper text-ink',
