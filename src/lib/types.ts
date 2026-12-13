@@ -1,3 +1,18 @@
+/** Camera details read from a photo's file. GPS is deliberately never read. */
+export interface PhotoExif {
+  camera?: string;
+  lens?: string;
+  /** mm */
+  focal?: number;
+  /** f-number */
+  aperture?: number;
+  /** seconds */
+  shutter?: number;
+  iso?: number;
+  /** YYYY-MM-DD, as the camera's clock had it */
+  takenAt?: string;
+}
+
 export interface Photo {
   id: string;
   categoryId: string;
@@ -9,6 +24,7 @@ export interface Photo {
   themes: string[];
   featured: boolean;
   sortOrder: number;
+  exif: PhotoExif | null;
 }
 
 export interface Destination {

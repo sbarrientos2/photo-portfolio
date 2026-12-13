@@ -32,6 +32,9 @@ export const site = {
     instagram: '' as string, // handle without @
   },
 
+  /** Show lens and exposure (e.g. "600mm · ƒ/6.3 · 1/60 s · ISO 6400") under photos in the viewer. */
+  showCameraDetails: true as boolean,
+
   /** Thematic galleries. Photos are tagged with these ids in the admin. */
   themes: [
     {

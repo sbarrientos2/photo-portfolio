@@ -1,10 +1,17 @@
 'use client';
 
+import { readPhotoMeta } from '@/lib/exif-read';
+import type { PhotoExif } from '@/lib/types';
+
 export interface UploadedImage {
   src: string;
   width: number | null;
   height: number | null;
   name: string;
+  /** Read from the original file, before any resizing strips it. */
+  exif: PhotoExif | null;
+  /** A title or caption written in Lightroom, if any. */
+  caption: string | null;
 }
 
 type Signature =
@@ -114,6 +121,7 @@ export async function uploadImages(
     for (let job = queue.shift(); job; job = queue.shift()) {
       const { file, index } = job;
       try {
+        const meta = await readPhotoMeta(file).catch(() => null);
         let body = file;
         if (file.size > MAX_BYTES) body = await shrink(file);
         let json;
@@ -131,6 +139,8 @@ export async function uploadImages(
           width: json.width ?? null,
           height: json.height ?? null,
           name: file.name,
+          exif: meta?.exif ?? null,
+          caption: meta?.caption ?? null,
         };
       } catch (e) {
         failed.push(`${file.name}: ${e instanceof Error ? e.message : 'failed'}`);

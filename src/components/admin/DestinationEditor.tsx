@@ -181,7 +181,7 @@ export default function DestinationEditor({
       if (uploaded.length) {
         await createPhotos(
           d.id,
-          uploaded.map((u) => ({ src: u.src, caption: '', width: u.width, height: u.height }))
+          uploaded.map((u) => ({ src: u.src, caption: u.caption ?? '', width: u.width, height: u.height, exif: u.exif }))
         );
         toast.success(`${uploaded.length} photo${uploaded.length === 1 ? '' : 's'} added to ${d.title}`);
       }

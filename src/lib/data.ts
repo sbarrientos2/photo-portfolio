@@ -1,6 +1,6 @@
 import { cache } from 'react';
 import { sql, initDb } from './db';
-import type { Destination, Photo, Site, Story, StoryBlock } from './types';
+import type { Destination, Photo, PhotoExif, Site, Story, StoryBlock } from './types';
 
 type Row = Record<string, unknown>;
 
@@ -16,6 +16,7 @@ function toPhoto(r: Row): Photo {
     themes: (r.themes as string[]) ?? [],
     featured: Boolean(r.featured),
     sortOrder: (r.sort_order as number) ?? 0,
+    exif: (r.exif as PhotoExif) ?? null,
   };
 }
 
@@ -40,7 +41,7 @@ async function loadSite(): Promise<Site> {
   const [cats, photos, stories] = await Promise.all([
     sql`SELECT id, title, subtitle, description, cover_image, parent_id, sort_order
         FROM categories ORDER BY sort_order ASC, id ASC`,
-    sql`SELECT id, category_id, src, caption, description, width, height, themes, featured, sort_order
+    sql`SELECT id, category_id, src, caption, description, width, height, themes, featured, sort_order, exif
         FROM photos ORDER BY sort_order ASC, id ASC`,
     sql`SELECT id, title, dek, destination_id, cover_image, cover_width, cover_height, blocks,
                published, published_at::text AS published_at, sort_order
@@ -125,6 +126,7 @@ export interface NewPhoto {
   caption: string;
   width: number | null;
   height: number | null;
+  exif: PhotoExif | null;
 }
 
 export async function addPhotos(categoryId: string, photos: NewPhoto[]) {
@@ -135,8 +137,9 @@ export async function addPhotos(categoryId: string, photos: NewPhoto[]) {
   await sql.transaction([
     ...photos.map(
       (p) => sql`
-        INSERT INTO photos (id, category_id, src, caption, width, height, sort_order)
-        VALUES (${p.id}, ${categoryId}, ${p.src}, ${p.caption}, ${p.width}, ${p.height}, ${++order})
+        INSERT INTO photos (id, category_id, src, caption, width, height, sort_order, exif)
+        VALUES (${p.id}, ${categoryId}, ${p.src}, ${p.caption}, ${p.width}, ${p.height}, ${++order},
+                ${p.exif ? JSON.stringify(p.exif) : null}::jsonb)
       `
     ),
     sql`UPDATE categories SET cover_image = ${photos[0].src} WHERE id = ${categoryId} AND cover_image IS NULL`,
@@ -247,4 +250,15 @@ export async function destinationExists(id: string) {
   await initDb();
   const rows = await sql`SELECT 1 FROM categories WHERE id = ${id}`;
   return rows.length > 0;
+}
+
+export async function photosMissingExif(): Promise<{ id: string; src: string }[]> {
+  await initDb();
+  const rows = await sql`SELECT id, src FROM photos WHERE exif IS NULL`;
+  return rows.map((r) => ({ id: r.id as string, src: r.src as string }));
+}
+
+export async function setPhotoExif(id: string, exif: PhotoExif) {
+  await initDb();
+  await sql`UPDATE photos SET exif = ${JSON.stringify(exif)}::jsonb WHERE id = ${id}`;
 }

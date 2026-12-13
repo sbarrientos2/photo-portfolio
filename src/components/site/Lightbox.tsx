@@ -4,6 +4,7 @@
 
 import { ZoomIn, ZoomOut } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { exposureText, formatMonth, gearText } from '@/lib/exif';
 import { photoUrl } from '@/lib/image-loader';
 import { pad2 } from '@/lib/site-helpers';
 import type { GalleryPhoto } from './Gallery';
@@ -301,6 +302,8 @@ export default function Lightbox({ photos, index, onIndex, onClose }: Props) {
   const hiSrc = photoUrl(photo.src, photo.width ?? 5000);
   const hiReady = hiLoaded === photo.src;
   const alt = photo.caption || photo.place || 'Photograph';
+  const gear = gearText(photo.exif);
+  const exposure = exposureText(photo.exif);
 
   return (
     <div
@@ -396,7 +399,17 @@ export default function Lightbox({ photos, index, onIndex, onClose }: Props) {
       <div className="relative z-10 flex min-h-20 shrink-0 items-center justify-between gap-6 px-[var(--gutter)] py-4">
         <div className="min-w-0">
           {photo.caption && <p className="truncate font-serif text-lg italic text-paper/90">{photo.caption}</p>}
-          {photo.place && <p className="eyebrow mt-1 text-mist">{photo.place}</p>}
+          {(photo.place || photo.exif?.takenAt) && (
+            <p className="eyebrow mt-1 text-mist">
+              {[photo.place, photo.exif?.takenAt && formatMonth(photo.exif.takenAt)].filter(Boolean).join(' · ')}
+            </p>
+          )}
+          {exposure && (
+            <p className="numeral mt-1.5 truncate text-[0.7rem] text-paper/45" title={[gear, exposure].filter(Boolean).join(' · ')}>
+              {gear && <span className="hidden sm:inline">{gear} · </span>}
+              {exposure}
+            </p>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {wantsHi && !hiReady && zoomed && (

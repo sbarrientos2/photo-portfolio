@@ -16,7 +16,7 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical, Plus } from 'lucide-react';
 import type { Destination } from '@/lib/types';
-import { backfillDimensions, createDestination, sortDestinations } from '@/app/actions';
+import { backfillDimensions, backfillExif, createDestination, sortDestinations } from '@/app/actions';
 import { Button, inputClass, run } from './ui';
 import DestinationEditor from './DestinationEditor';
 
@@ -84,9 +84,11 @@ function treeOrder(list: Destination[]): Destination[] {
 export default function DestinationsManager({
   destinations: initial,
   missingDimensions,
+  missingExif,
 }: {
   destinations: Destination[];
   missingDimensions: number;
+  missingExif: number;
 }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -158,11 +160,20 @@ export default function DestinationsManager({
   async function handleBackfill() {
     setFixing(true);
     try {
-      const { fixed, failed } = await run(backfillDimensions(), {
-        loading: 'Reading photo sizes from Cloudinary…',
-        success: 'Photo sizes updated',
-      });
-      if (failed) toast.warning(`${fixed} fixed, ${failed} could not be read.`);
+      if (missingDimensions > 0) {
+        const { fixed, failed } = await run(backfillDimensions(), {
+          loading: 'Reading photo sizes from Cloudinary…',
+          success: 'Photo sizes updated',
+        });
+        if (failed) toast.warning(`${fixed} fixed, ${failed} could not be read.`);
+      }
+      if (missingExif > 0) {
+        const { read, failed } = await run(backfillExif(), {
+          loading: 'Reading camera details from your photos…',
+          success: 'Camera details added',
+        });
+        if (failed) toast.warning(`${read} read, ${failed} could not be read. Try again later.`);
+      }
     } finally {
       setFixing(false);
     }
@@ -172,12 +183,22 @@ export default function DestinationsManager({
 
   return (
     <div className="space-y-6">
-      {missingDimensions > 0 && (
+      {(missingDimensions > 0 || missingExif > 0) && (
         <div className="flex flex-wrap items-center justify-between gap-4 border border-accent/40 bg-accent/5 px-5 py-3 text-sm">
-          <p>
-            <strong className="font-medium">{missingDimensions} photos</strong> were uploaded before sizes were recorded.
-            Galleries lay out best once their proportions are known.
-          </p>
+          {missingDimensions > 0 ? (
+            <p>
+              <strong className="font-medium">{missingDimensions} photos</strong> were uploaded before sizes were
+              recorded. Galleries lay out best once their proportions are known.
+            </p>
+          ) : (
+            <p>
+              <strong className="font-medium">
+                {missingExif} photo{missingExif === 1 ? '' : 's'}
+              </strong>{' '}
+              {missingExif === 1 ? 'was' : 'were'} uploaded before camera details were recorded. Read the lens and
+              settings from the files so they can show in the photo viewer.
+            </p>
+          )}
           <Button variant="primary" size="sm" onClick={handleBackfill} disabled={fixing}>
             {fixing ? 'Working…' : 'Fix now'}
           </Button>

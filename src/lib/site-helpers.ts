@@ -128,5 +128,6 @@ export function toGallery(destinations: Destination[], photos: Photo[]) {
     height: p.height,
     caption: displayCaption(p.caption),
     place: placeName(destinations, p.categoryId),
+    exif: site.showCameraDetails ? p.exif : null,
   }));
 }

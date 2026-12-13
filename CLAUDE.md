@@ -41,7 +41,11 @@ npx tsc --noEmit
 
 - `categories` = destinations. `parent_id` makes a destination a region of another. Also `subtitle`, `description`, `cover_image`.
 - `photos` with `width`/`height` (needed for justified galleries; backfilled from Cloudinary via the Studio),
-  `themes TEXT[]` (ids from `site.themes`), `featured` (home hero), `caption`, `description` (private notes).
+  `themes TEXT[]` (ids from `site.themes`), `featured` (home hero), `caption`, `description` (private notes),
+  `exif JSONB` (camera, lens, focal, aperture, shutter, iso, takenAt; NULL = not read yet, `{}` = none in file).
+  Read in the browser on upload (`src/lib/exif-read.ts`, before any resize strips it) or backfilled from the first
+  256 KB of the Cloudinary original. GPS is never read. Pure helpers/formatters in `src/lib/exif.ts`;
+  `site.showCameraDetails` toggles the line in the viewer.
 - `stories`: `blocks JSONB` of `text | photo | row`; images are copied into the block (src + dimensions + caption).
   Text blocks are plain text (blank line = paragraph, `## ` heading, `> ` pull quote), rendered without HTML.
 

@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { useState } from 'react';
 import { ratioOf } from '@/lib/site-helpers';
 import Lightbox from './Lightbox';
+import type { PhotoExif } from '@/lib/types';
 
 export interface GalleryPhoto {
   id: string;
@@ -12,6 +13,7 @@ export interface GalleryPhoto {
   height: number | null;
   caption: string | null;
   place: string | null;
+  exif?: PhotoExif | null;
 }
 
 /**

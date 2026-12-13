@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import { exposureText, formatDay, gearText } from '@/lib/exif';
 import { useState } from 'react';
 import { Star, X } from 'lucide-react';
 import type { Destination, Photo } from '@/lib/types';
@@ -65,6 +66,14 @@ export default function PhotoPanel({
       <div className="relative aspect-[4/3] bg-paper-3">
         <Image src={photo.src} alt="" fill sizes="340px" className="object-contain" />
       </div>
+      {photo.exif && (gearText(photo.exif) || exposureText(photo.exif)) && (
+        <div className="border-b border-rule px-4 py-3 text-xs leading-relaxed text-ink-3">
+          <p>{gearText(photo.exif)}</p>
+          <p className="numeral">
+            {[exposureText(photo.exif), photo.exif.takenAt && formatDay(photo.exif.takenAt)].filter(Boolean).join(' · ')}
+          </p>
+        </div>
+      )}
       <div className="space-y-5 p-4">
         <Field
           label="Caption"

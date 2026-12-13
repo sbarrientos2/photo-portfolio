@@ -57,6 +57,8 @@ const migrations: string[][] = [
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
     )`,
   ],
+  // v3: camera details read from the photo file. NULL = not read yet, {} = file had none.
+  [`ALTER TABLE photos ADD COLUMN IF NOT EXISTS exif JSONB`],
 ];
 
 let ready: Promise<void> | null = null;

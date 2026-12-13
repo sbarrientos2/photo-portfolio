@@ -6,6 +6,8 @@ import { requireAdmin } from '@/lib/admin';
 import * as db from '@/lib/data';
 import { slugify } from '@/lib/site-helpers';
 import { site } from '@/config/site';
+import { cleanExif } from '@/lib/exif';
+import { readPhotoMeta } from '@/lib/exif-read';
 import type { Story } from '@/lib/types';
 
 /** Every page reads from the same data, so refresh the whole site after a change. */
@@ -71,10 +73,17 @@ export async function sortDestinations(ids: string[]) {
 
 export async function createPhotos(
   categoryId: string,
-  photos: { src: string; caption: string; width: number | null; height: number | null }[]
+  photos: { src: string; caption: string; width: number | null; height: number | null; exif?: unknown }[]
 ) {
   await requireAdmin();
-  const withIds = photos.map((p) => ({ ...p, id: uuidv4() }));
+  const withIds = photos.map((p) => ({
+    id: uuidv4(),
+    src: p.src,
+    caption: p.caption.trim().slice(0, 300),
+    width: p.width,
+    height: p.height,
+    exif: cleanExif(p.exif),
+  }));
   await db.addPhotos(categoryId, withIds);
   refresh();
   return withIds.map((p) => p.id);
@@ -158,6 +167,40 @@ export async function backfillDimensions() {
   await Promise.all(Array.from({ length: 6 }, worker));
   refresh();
   return { fixed, failed: failed.length };
+}
+
+/**
+ * Reads camera details for photos uploaded before they were recorded. Only the
+ * first 256 KB of each original is fetched: that's where cameras and Lightroom
+ * put the metadata. Photos with nothing to read are marked so they aren't retried.
+ */
+export async function backfillExif() {
+  await requireAdmin();
+  const missing = await db.photosMissingExif();
+  let read = 0;
+  let failed = 0;
+
+  const queue = [...missing];
+  async function worker() {
+    for (let p = queue.shift(); p; p = queue.shift()) {
+      try {
+        if (!p.src.startsWith('https://res.cloudinary.com/') || !p.src.includes('/image/upload/')) {
+          await db.setPhotoExif(p.id, {});
+          continue;
+        }
+        const res = await fetch(p.src, { headers: { Range: 'bytes=0-262143' }, cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const { exif } = await readPhotoMeta(new Uint8Array(await res.arrayBuffer()));
+        await db.setPhotoExif(p.id, exif);
+        read++;
+      } catch {
+        failed++;
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: 6 }, worker));
+  refresh();
+  return { read, failed };
 }
 
 // ─── Stories ─────────────────────────────────────────────────────────────────
