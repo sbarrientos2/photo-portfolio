@@ -52,6 +52,7 @@ export default function HeroSlideshow({ slides, eyebrow }: { slides: HeroSlide[]
             fill
             priority={i === 0}
             sizes="100vw"
+            quality={100}
             className="object-cover"
             style={i === active ? { animation: `drift ${DURATION + 1600}ms linear both` } : undefined}
           />

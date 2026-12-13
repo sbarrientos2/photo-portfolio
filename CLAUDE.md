@@ -32,6 +32,9 @@ npx tsc --noEmit
   lock). Migrations must stay additive and idempotent.
 - `src/lib/site-helpers.ts` pure helpers (tree of destinations, covers, captions, themes).
 - `src/lib/image-loader.ts` next/image loader that resizes via Cloudinary URL transforms (`f_auto,q_auto,w_…`).
+  `quality={100}` → `q_auto:best` (use on anything shown large); default → `q_auto:good` (grid thumbnails).
+- `src/components/site/Lightbox.tsx` photo viewer with zoom (click / double-tap / pinch / Ctrl+wheel, drag to pan).
+  It fetches a rendition sized to the screen, then the full-resolution original on first zoom.
 - `src/config/site.ts` site copy (intro, about text, contact links) and the list of gallery themes.
 
 ### Data model

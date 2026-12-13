@@ -77,6 +77,7 @@ export default async function DestinationPage({ params }: Props) {
             fill
             priority
             sizes="100vw"
+            quality={100}
             className="object-cover"
             style={{ animation: 'drift 9s var(--ease-out-quart) both' }}
           />

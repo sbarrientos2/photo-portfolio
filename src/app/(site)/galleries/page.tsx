@@ -33,6 +33,7 @@ export default async function GalleriesPage() {
                       alt=""
                       fill
                       sizes="(min-width: 768px) 66vw, 100vw"
+                      quality={100}
                       className="object-cover transition-transform duration-[1.6s] ease-[var(--ease-out-expo)] group-hover:scale-[1.03]"
                     />
                   </div>

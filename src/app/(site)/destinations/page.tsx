@@ -46,6 +46,7 @@ export default async function DestinationsPage() {
                         fill
                         priority={i < 2}
                         sizes="(min-width: 768px) 55vw, 100vw"
+                        quality={100}
                         className="object-cover transition-transform duration-[1.6s] ease-[var(--ease-out-expo)] group-hover:scale-[1.035]"
                       />
                     )}

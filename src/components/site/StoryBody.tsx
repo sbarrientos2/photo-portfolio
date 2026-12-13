@@ -55,7 +55,7 @@ function PhotoBlock({ image, size }: { image: StoryImage; size: 'full' | 'wide' 
         className="relative mx-auto bg-paper-3"
         style={{ aspectRatio: r, maxWidth: tall ? `calc(88svh * ${r.toFixed(4)})` : undefined }}
       >
-        <Image src={image.src} alt={image.caption || ''} fill sizes={sizes} className="object-cover" />
+        <Image src={image.src} alt={image.caption || ''} fill sizes={sizes} quality={100} className="object-cover" />
       </div>
       <Caption
         text={image.caption}
@@ -78,6 +78,7 @@ function RowBlock({ images }: { images: StoryImage[] }) {
                 alt={img.caption || ''}
                 fill
                 sizes={`(min-width: 640px) ${Math.round(100 / images.length)}vw, 100vw`}
+                quality={100}
                 className="object-cover"
               />
             </div>
