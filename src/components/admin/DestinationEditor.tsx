@@ -177,7 +177,7 @@ export default function DestinationEditor({
     if (files.length === 0) return;
     setProgress({ done: 0, total: files.length });
     try {
-      const { uploaded, failed } = await uploadImages(files, (done, total) => setProgress({ done, total }));
+      const { uploaded, failed, resized } = await uploadImages(files, (done, total) => setProgress({ done, total }));
       if (uploaded.length) {
         await createPhotos(
           d.id,
@@ -185,6 +185,12 @@ export default function DestinationEditor({
         );
         toast.success(`${uploaded.length} photo${uploaded.length === 1 ? '' : 's'} added to ${d.title}`);
       }
+      if (resized.length)
+        toast.info(`${resized.length} photo${resized.length === 1 ? ' was' : 's were'} over 10 MB`, {
+          description: `Re-saved at very high quality to fit Cloudinary's limit: ${resized.slice(0, 3).join(', ')}${
+            resized.length > 3 ? '…' : ''
+          }`,
+        });
       if (failed.length) toast.error(`${failed.length} failed`, { description: failed.slice(0, 3).join('\n') });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Upload failed');
