@@ -1,7 +1,8 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import type { Story, StoryImage } from '@/lib/types';
-import { formatDate, readingMinutes } from '@/lib/site-helpers';
+import { formatDate, ratioOf, readingMinutes } from '@/lib/site-helpers';
+import { coverSizes } from '@/lib/image-sizes';
 
 export default function StoryCard({
   story,
@@ -29,7 +30,13 @@ export default function StoryCard({
             src={cover.src}
             alt=""
             fill
-            sizes={feature ? '(min-width: 768px) 66vw, 100vw' : '(min-width: 768px) 33vw, 100vw'}
+            sizes={coverSizes(
+              ratioOf(cover),
+              feature
+                ? [['(min-width: 768px)', '66vw', 16 / 10], [null, '100vw', 16 / 10]]
+                : [['(min-width: 768px)', '33vw', 4 / 3], [null, '100vw', 4 / 3]]
+            )}
+            quality={100}
             className="object-cover transition-transform duration-[1.4s] ease-[var(--ease-out-expo)] group-hover:scale-[1.03]"
           />
         )}

@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useState } from 'react';
+import { coverSizes } from '@/lib/image-sizes';
 import { pad2 } from '@/lib/site-helpers';
 
 export interface DestinationRow {
@@ -10,7 +11,8 @@ export interface DestinationRow {
   title: string;
   detail: string | null;
   count: number;
-  cover: { src: string; alt: string } | null;
+  /** `ratio` = width / height of the cover photo. */
+  cover: { src: string; ratio: number; alt: string } | null;
 }
 
 /**
@@ -55,7 +57,7 @@ export default function DestinationIndex({ rows }: { rows: DestinationRow[] }) {
                 </span>
                 {row.cover && (
                   <span className="relative block h-16 w-12 overflow-hidden bg-paper-3 lg:hidden">
-                    <Image src={row.cover.src} alt="" fill sizes="48px" className="object-cover" />
+                    <Image src={row.cover.src} alt="" fill sizes={coverSizes(row.cover.ratio, [[null, '48px', 1]])} className="object-cover" />
                   </span>
                 )}
                 <span
@@ -79,7 +81,11 @@ export default function DestinationIndex({ rows }: { rows: DestinationRow[] }) {
                 src={row.cover.src}
                 alt={row.cover.alt}
                 fill
-                sizes="(min-width: 1024px) 38vw, 1px"
+                sizes={coverSizes(row.cover.ratio, [
+                  ['(min-width: 1024px)', '38vw', 4 / 5],
+                  [null, '1px', 4 / 5],
+                ])}
+                quality={100}
                 className={`object-cover transition-[opacity,transform] duration-[900ms] ease-[var(--ease-out-expo)] ${
                   active === i ? 'scale-100 opacity-100' : 'scale-[1.04] opacity-0'
                 }`}

@@ -18,6 +18,7 @@ import {
   toGallery,
   visibleTopLevel,
 } from '@/lib/site-helpers';
+import { coverSizes } from '@/lib/image-sizes';
 import HeroSlideshow from '@/components/site/HeroSlideshow';
 import DestinationIndex from '@/components/site/DestinationIndex';
 import Gallery from '@/components/site/Gallery';
@@ -46,6 +47,7 @@ export default async function HomePage() {
     const top = destinations.find((d) => allPhotosOf(s.destinations, d).some((x) => x.id === p.id));
     return {
       src: p.src,
+      ratio: ratioOf(p),
       place: top?.title ?? placeName(s.destinations, p.categoryId),
       caption: displayCaption(p.caption),
       href: `/destinations/${top?.id ?? p.categoryId}`,
@@ -60,7 +62,7 @@ export default async function HomePage() {
       title: d.title,
       detail: d.subtitle || (regions.length ? regions.join(' · ') : null),
       count: allPhotosOf(s.destinations, d).length,
-      cover: cover ? { src: cover.src, alt: displayCaption(cover.caption) || d.title } : null,
+      cover: cover ? { src: cover.src, ratio: ratioOf(cover), alt: displayCaption(cover.caption) || d.title } : null,
     };
   });
 
@@ -168,7 +170,11 @@ export default async function HomePage() {
                       src={cover.src}
                       alt=""
                       fill
-                      sizes="(min-width: 768px) 33vw, 100vw"
+                      sizes={coverSizes(ratioOf(cover), [
+                        ['(min-width: 768px)', themes.length === 1 ? '92vw' : themes.length === 2 ? '46vw' : '31vw', 4 / 5.4],
+                        [null, '100vw', 3 / 4],
+                      ])}
+                      quality={100}
                       className="object-cover opacity-85 transition-[transform,opacity] duration-[1.4s] ease-[var(--ease-out-expo)] group-hover:scale-[1.04] group-hover:opacity-100"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-night/80 via-night/5 to-transparent" />

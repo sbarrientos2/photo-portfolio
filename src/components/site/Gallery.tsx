@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import { useState } from 'react';
+import { justifiedSizes } from '@/lib/image-sizes';
 import { ratioOf } from '@/lib/site-helpers';
 import Lightbox from './Lightbox';
 import type { PhotoExif } from '@/lib/types';
@@ -39,7 +40,8 @@ export default function Gallery({ photos, label }: { photos: GalleryPhoto[]; lab
                 src={p.src}
                 alt={p.caption || p.place || ''}
                 fill
-                sizes="(max-width: 640px) 60vw, (max-width: 1200px) 40vw, 30vw"
+                sizes={justifiedSizes(ratioOf(p))}
+                quality={100}
                 className="object-cover transition-[transform,filter] duration-[1.2s] ease-[var(--ease-out-expo)] group-hover:scale-[1.025]"
               />
               {p.caption && (

@@ -2,7 +2,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { getSite } from '@/lib/data';
-import { themesWithPhotos } from '@/lib/site-helpers';
+import { ratioOf, themesWithPhotos } from '@/lib/site-helpers';
+import { coverSizes } from '@/lib/image-sizes';
 import { Container, PageIntro } from '@/components/site/Section';
 
 export const metadata: Metadata = {
@@ -32,7 +33,10 @@ export default async function GalleriesPage() {
                       src={t.photos[0].src}
                       alt=""
                       fill
-                      sizes="(min-width: 768px) 66vw, 100vw"
+                      sizes={coverSizes(ratioOf(t.photos[0]), [
+                        ['(min-width: 768px)', '66vw', 16 / 10],
+                        [null, '100vw', 16 / 10],
+                      ])}
                       quality={100}
                       className="object-cover transition-transform duration-[1.6s] ease-[var(--ease-out-expo)] group-hover:scale-[1.03]"
                     />

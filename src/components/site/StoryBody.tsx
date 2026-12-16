@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import type { StoryBlock, StoryImage } from '@/lib/types';
 import { DEFAULT_RATIO } from '@/lib/site-helpers';
+import { rowSizes } from '@/lib/image-sizes';
 
 /**
  * Story text is plain text: blank lines separate paragraphs, a line starting
@@ -67,6 +68,7 @@ function PhotoBlock({ image, size }: { image: StoryImage; size: 'full' | 'wide' 
 
 function RowBlock({ images }: { images: StoryImage[] }) {
   if (images.length === 0) return null;
+  const total = images.reduce((sum, img) => sum + ratio(img), 0);
   return (
     <figure className="mx-auto max-w-[1200px] px-[var(--gutter)]" data-reveal>
       <div className="flex flex-col gap-3 sm:flex-row">
@@ -77,7 +79,7 @@ function RowBlock({ images }: { images: StoryImage[] }) {
                 src={img.src}
                 alt={img.caption || ''}
                 fill
-                sizes={`(min-width: 640px) ${Math.round(100 / images.length)}vw, 100vw`}
+                sizes={rowSizes(ratio(img) / total)}
                 quality={100}
                 className="object-cover"
               />

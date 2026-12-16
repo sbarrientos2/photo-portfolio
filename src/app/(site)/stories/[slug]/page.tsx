@@ -4,7 +4,8 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getSite } from '@/lib/data';
 import { site } from '@/config/site';
-import { formatDate, placeName, publishedStories, readingMinutes, storyCover } from '@/lib/site-helpers';
+import { DRIFT, heroSizes } from '@/lib/image-sizes';
+import { formatDate, placeName, publishedStories, ratioOf, readingMinutes, storyCover } from '@/lib/site-helpers';
 import StoryBody from '@/components/site/StoryBody';
 import StoryCard from '@/components/site/StoryCard';
 import { Container } from '@/components/site/Section';
@@ -60,7 +61,7 @@ export default async function StoryPage({ params }: Props) {
             alt=""
             fill
             priority
-            sizes="100vw"
+            sizes={heroSizes(ratioOf(cover), 92, 560, DRIFT)}
             quality={100}
             className="object-cover"
             style={{ animation: 'drift 9s var(--ease-out-quart) both' }}

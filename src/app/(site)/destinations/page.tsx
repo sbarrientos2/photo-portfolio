@@ -2,7 +2,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { getSite } from '@/lib/data';
-import { allPhotosOf, childrenOf, coverOf, pad2, visibleTopLevel } from '@/lib/site-helpers';
+import { allPhotosOf, childrenOf, coverOf, pad2, ratioOf, visibleTopLevel } from '@/lib/site-helpers';
+import { coverSizes } from '@/lib/image-sizes';
 import { Container, PageIntro } from '@/components/site/Section';
 
 export const metadata: Metadata = {
@@ -12,10 +13,10 @@ export const metadata: Metadata = {
 
 // Alternating editorial rhythm: wide / narrow, with a vertical offset on the narrow column.
 const LAYOUT = [
-  { col: 'md:col-span-7', ratio: 'aspect-[4/3]', offset: '' },
-  { col: 'md:col-span-5', ratio: 'aspect-[4/5]', offset: 'md:mt-[clamp(4rem,10vw,9rem)]' },
-  { col: 'md:col-span-5', ratio: 'aspect-[4/5]', offset: '' },
-  { col: 'md:col-span-7', ratio: 'aspect-[4/3]', offset: 'md:mt-[clamp(4rem,10vw,9rem)]' },
+  { col: 'md:col-span-7', width: '56vw', ratio: 'aspect-[4/3]', frame: 4 / 3, offset: '' },
+  { col: 'md:col-span-5', width: '40vw', ratio: 'aspect-[4/5]', frame: 4 / 5, offset: 'md:mt-[clamp(4rem,10vw,9rem)]' },
+  { col: 'md:col-span-5', width: '40vw', ratio: 'aspect-[4/5]', frame: 4 / 5, offset: '' },
+  { col: 'md:col-span-7', width: '56vw', ratio: 'aspect-[4/3]', frame: 4 / 3, offset: 'md:mt-[clamp(4rem,10vw,9rem)]' },
 ];
 
 export default async function DestinationsPage() {
@@ -45,7 +46,10 @@ export default async function DestinationsPage() {
                         alt=""
                         fill
                         priority={i < 2}
-                        sizes="(min-width: 768px) 55vw, 100vw"
+                        sizes={coverSizes(ratioOf(cover), [
+                          ['(min-width: 768px)', l.width, l.frame],
+                          [null, '100vw', l.frame],
+                        ])}
                         quality={100}
                         className="object-cover transition-transform duration-[1.6s] ease-[var(--ease-out-expo)] group-hover:scale-[1.035]"
                       />

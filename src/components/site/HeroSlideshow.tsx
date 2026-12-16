@@ -3,10 +3,13 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { DRIFT, heroSizes } from '@/lib/image-sizes';
 import { pad2 } from '@/lib/site-helpers';
 
 export interface HeroSlide {
   src: string;
+  /** Width / height of the photo. */
+  ratio: number;
   place: string;
   caption: string | null;
   href: string;
@@ -51,7 +54,7 @@ export default function HeroSlideshow({ slides, eyebrow }: { slides: HeroSlide[]
             alt={s.caption || s.place}
             fill
             priority={i === 0}
-            sizes="100vw"
+            sizes={heroSizes(s.ratio, 100, 560, DRIFT)}
             quality={100}
             className="object-cover"
             style={i === active ? { animation: `drift ${DURATION + 1600}ms linear both` } : undefined}

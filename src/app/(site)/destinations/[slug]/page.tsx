@@ -12,10 +12,12 @@ import {
   parentOf,
   placeName,
   publishedStories,
+  ratioOf,
   storyCover,
   toGallery,
   topLevel,
 } from '@/lib/site-helpers';
+import { DRIFT, coverSizes, heroSizes } from '@/lib/image-sizes';
 import Gallery from '@/components/site/Gallery';
 import StoryCard from '@/components/site/StoryCard';
 import { Container, SectionHeader } from '@/components/site/Section';
@@ -76,7 +78,7 @@ export default async function DestinationPage({ params }: Props) {
             alt={displayCaption(cover.caption) || d.title}
             fill
             priority
-            sizes="100vw"
+            sizes={heroSizes(ratioOf(cover), 88, 520, DRIFT)}
             quality={100}
             className="object-cover"
             style={{ animation: 'drift 9s var(--ease-out-quart) both' }}
@@ -139,7 +141,12 @@ export default async function DestinationPage({ params }: Props) {
                           src={rc.src}
                           alt=""
                           fill
-                          sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                          sizes={coverSizes(ratioOf(rc), [
+                            ['(min-width: 1024px)', '33vw', 4 / 5],
+                            ['(min-width: 640px)', '50vw', 4 / 5],
+                            [null, '100vw', 4 / 5],
+                          ])}
+                          quality={100}
                           className="object-cover transition-transform duration-[1.4s] ease-[var(--ease-out-expo)] group-hover:scale-[1.04]"
                         />
                       )}
